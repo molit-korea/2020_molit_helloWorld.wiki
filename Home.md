@@ -795,62 +795,384 @@ covid.loc[covid['infection_case']=='Itaewon Clubs',:].sort_values(by='confirmed_
 
 2894    2020-05-06
 Name: confirmed_date, dtype: object
+
 <pre>
 <code>
+# 이태원 클럽이 있는 용산구 5월 추이 보기 
+# 용산구 코드 확인
+area_seoul.loc[area_seoul['SiGunGu_Name']=='용산구',:]['Area_Code'].unique()</code>
+</pre>
 
+array([1117000000, 1117010100, 1117010200, 1117010300, 1117010400,
+       1117010500, 1117010600, 1117010700, 1117010800, 1117010900,
+       1117011000, 1117011100, 1117011200, 1117011300, 1117011400,
+       1117011500, 1117011600, 1117011700, 1117011800, 1117011900,
+       1117012000, 1117012100, 1117012200, 1117012300, 1117012400,
+       1117012500, 1117012600, 1117012700, 1117012800, 1117012900,
+       1117013000, 1117013100, 1117013200, 1117013300, 1117013400,
+       1117013500, 1117013600], dtype=int64)
+
+<pre>
+<code>
+# 용산구 교통카드 이용량
+ys_st_seoul = gu_st_seoul_y.loc[gu_st_seoul_y['SiGunGu_Code']==11170,:]
+# 필요한 열 추출
+ys_st_seoul = ys_st_seoul[['Operation_Date','Number_of_users']]
+# 같은 선상에서 비교하기 위해 월일 열 추가
+ys_st_seoul['Operation_Date'] = ys_st_seoul['Operation_Date'].astype(str)
+ys_st_seoul['MMDD'] = [month[4:] for month in ys_st_seoul['Operation_Date']]
+# 월일를 인덱스로 
+ys_st_seoul = ys_st_seoul.set_index('MMDD')
+# 2020년 분리
+ys_st_seoul['Year'] = [month[0:4] for month in ys_st_seoul['Operation_Date']]
+ys_st_seoul_20 = ys_st_seoul.loc[ys_st_seoul['Year'] == '2020',:]
+# 일별합산으로 그룹짓기
+ys_st_seoul_20 = ys_st_seoul_20.pivot_table('Number_of_users','MMDD', aggfunc=sum)
+# 월별로 보기 위해 월열 추가
+ys_st_seoul_20['Month'] = [month[:2] for month in ys_st_seoul_20.index]
 </code>
 </pre>
 
 <pre>
 <code>
+# 그래프 그리기
+plt.figure(figsize=(20,10))
+plt.plot(ys_st_seoul_20.loc[ys_st_seoul_20['Month']=='05',:]['Number_of_users'], label = '2020')
+plt.grid()
+plt.legend(loc=1)
+plt.xlabel('MMDD')
+plt.ylabel('Number_of_users')
+plt.title('2019/2020 Number of people using public transportation in Yongsan-Gu(May)')
+plt.grid()
+plt.show()
+</code>
+</pre>
 
+![](https://user-images.githubusercontent.com/38639197/105321672-17e1c600-5c0b-11eb-91c0-b5f54ca22286.png)
+
+이태원 클럽 사례 역시 첫 확진자가 발생한 5월 6일의 차주 평일 대중교통 이용량이 그 전주에 비해 감소하였음을 볼 수 있습니다. 즉, 코로나 집단감염이 발생하면 서울시 대중교통 이용량이 감소함을 알 수 있습니다. 그렇다면 무엇 때문에 이용량이 감소하는지, 즉 사람들이 대중교통 이용을 기피하게 되는 이유는 무엇인지 '코로나 대중교통'이라는 키워드로 웹 크롤링을 한 뒤 워드 클라우드로 분석했습니다.
+
+### 대중교통 기피 원인 워드클라우드 분석
+
+### > '코로나 대중교통' 키워드로 네이버 뉴스 웹 크롤링
+
+
+<pre>
+<code>
+#네이버 뉴스 50개 페이지 각 본문 추출 후 txt 파일로 저장
+ctg_json = 'webkr.json?'
+defaultURL='https://openapi.naver.com/v1/search/'
+keyword = '코로나 대중교통'
+search_n = 50
+sort = 'sort=sim'
+start = '&start=1'
+display = '&display=' + str(search_n)
+query = '&query=' + keyword
+fullURL = defaultURL + ctg_json + sort + start + display + query
+result = requests.get(urlparse(fullURL).geturl(),
+         headers={"X-Naver-Client-Id":"",
+                 "X-Naver-Client-Secret":""})
+json_obj = result.json()
+f = open("../data/news.txt", 'w', encoding="utf-8")
+def get_from_bs_obj(bs_obj):
+    str2=""
+    for p in bs_obj.find_all('p'):
+        str2 += p.text
+    f.write(str2)
+for item in json_obj['items']:
+    try : 
+        result = requests.get(item['link'])
+    except Exception:
+        pass
+    bs_obj = BeautifulSoup(result.content, "html.parser")
+    get_from_bs_obj(bs_obj)
+f.close()
 </code>
 </pre>
 
 <pre>
 <code>
-
+Some characters could not be decoded, and were replaced with REPLACEMENT CHARACTER.
 </code>
 </pre>
 
 <pre>
 <code>
+#저장한 txt 파일 불러오기
+file = open("../data/news.txt",'r',encoding='utf-8')
+c = file.read()
+okt = Okt()
+kolaw = Text(okt.nouns(c), name="kolaw")
+</code>
+</pre>
 
+### > 최다 빈출 단어 워드클라우드 분석
+
+<pre>
+<code>
+#워드클라우드 그리기
+
+# 자신의 컴퓨터 환경에 맞는 한글 폰트 경로를 설정
+font_path = 'C:/Windows/Fonts/HMKMRHD.TTF'
+
+plt.figure(figsize=(10, 6)) 
+
+wc = WordCloud(width = 1000, height = 600, background_color="white", font_path=font_path)
+plt.imshow(wc.generate_from_frequencies(kolaw.vocab()))
+plt.axis("off")
+plt.show()
+</code>
+</pre>
+
+![](https://user-images.githubusercontent.com/38639197/105321915-76a73f80-5c0b-11eb-9f93-c4ee782ff211.png)
+
+<pre>
+<code>
+# 불필요한 단어 제외시키고 다시 워드클라우드 그리기
+# stopword.txt파일에 불필요한 단어들 저장시켜서 제외시키기
+f = open('../data/stopword.txt', 'r', encoding='utf-8')
+stopword = f.read()
+kolaw = [i for i in kolaw if i not in stopword]
+kolaw = Text(kolaw)
+font_path = 'C:/Windows/Fonts/HMKMRHD.TTF'
+plt.figure(figsize=(10, 6)) 
+wc = WordCloud(width = 1000, height = 600, background_color="white", font_path=font_path)
+plt.imshow(wc.generate_from_frequencies(kolaw.vocab()))
+plt.axis("off")
+plt.show()
+</code>
+</pre>
+
+![](https://user-images.githubusercontent.com/38639197/105321988-8e7ec380-5c0b-11eb-83ab-671ad5d62f35.png)
+
+워드 클라우드를 확인해보니 바이러스, 감염, 승객, 확산, 마스크, 사람 등의 단어들의 빈도수가 높은 것으로 파악되었습니다. 사람, 즉 승객들이 많이 모여 바이러스 감염 위험이 높다는 것이 대중교통을 기피하게 되는 원인이라고 추론했습니다. 실제로 지하철 내 공간이 사람이 많이 모이는 공간인지 서울교통공사 지하철(1~8호선) 혼잡도 통계를 바탕으로 확인했습니다.
+
+### > 서울교통공사 지하철(1~8호선) 혼잡도 분석
+
+<pre>
+<code>
+#데이터 불러오기
+#서울 열린 데이터 광장의 2019년 서울시 지하철 혼잡도 통계
+#혼잡도는 열차 1량당 정원대비 이용승객 인원
+degree = pd.read_csv('../data/report.txt', sep = "\t", encoding = "utf-8")
+#그래프로 그리기 위한 전처리
+degree = pd.DataFrame(degree.iloc[1,:])
+#필요없는 행 삭제
+degree.drop(['기간','구분','서울교통공사','서울시메트로9호선','서울시메트로9호선.1','서울시메트로9호선.2','우이신설도시철도'],inplace = True)
+degree.columns = ['Subway_Congestion']
+degree.index = ['line' + str(i+1) for i in range(len(degree.index))]
+degree['Subway_Congestion'] = pd.to_numeric(degree['Subway_Congestion'])
+# 그래프 그리기
+plt.figure(figsize=(20,10))
+plt.bar(degree.index,degree['Subway_Congestion'])
+plt.legend(loc=1)
+plt.xlabel('Line')
+plt.ylabel('Subway_Congestion')
+plt.title('Seoul Subway_Congestion')
+plt.grid()
+plt.show()
 </code>
 </pre>
 
 <pre>
 <code>
-
+No handles with labels found to put in legend.
 </code>
 </pre>
+
+![](https://user-images.githubusercontent.com/38639197/105322167-d271c880-5c0b-11eb-8589-ac1a9252335b.png) ttps://user-images.githubusercontent.com/38639197/105322100-b706bd80-5c0b-11eb-842f-58093825be71.png)
+
+실제로 지하철 혼잡도는 2019년 기준으로 모든 호선에서 100% 이상을 기록할 만큼 높은 수치입니다. 이 높은 혼잡도는 지하철 공간 내에 권장 인원보다 많은 사람이 타고 있다는 것을 의미합니다. 이에 따라 사람들이 지하철, 즉 대중교통이 코로나로부터 위험하다고 인식하는 것입니다. 따라서 저희는 이 혼잡도를 줄일 해결책으로 대체 교통수단 공공 앱을 제안합니다.
+
+## 4. 제언 - 대체 교통수단 공공앱 '비상구' 제안
+
+## 앱 기능 소개
+
+대체 교통수단 공공앱 '비상구'의 기능은 다음과 같습니다.
+
+1. 대중교통의 실시간 혼잡도 안내
+* 역 및 정류장의 실시간 인원수와 혼잡도를 알려줍니다.
+* 역 및 정류장의 대중교통 내 실시간 혼잡도를 안내하고, 혼잡도가 가장 낮은 경로를 추천합니다.
+* 지하철의 경우 탑승 예정 열차 내 혼잡도가 가장 낮은 칸을 안내합니다.
+* 버스의 경우 혼잡도가 상대적으로 낮은 대체 버스를 제시합니다.
+
+2. 대중교통 대체 교통수단(따릉이, 전기자전거, 전동스쿠터 등)을 활용한 경로 안내
+* 사용자가 출발지와 목적지를 입력하면, 자동으로 혼잡도가 낮은 경로를 추천합니다.
+* 이 때 혼잡한 대중교통 정류장 인근에 대체 교통수단 대여소가 있다면, 이를 활용한 경로로 안내합니다.
+* 앱 내에는 특정 대여소의 잔여 대체 교통수단이 표시되어 이용자의 선택을 돕습니다.
+* 또한 성별, 연령대별 맞춤 주행 경로를 추천함으로써 이용자의 편의를 증대시킵니다.
+
+이러한 공공앱 '비상구'를 통해 대중교통 내 혼잡도를 낮추는 효과를 기대할 수 있습니다. 이는 사용자 개인과 대중교통 이용자의 코로나 감염 확률을 낮출뿐더러, 대중교통 혼잡도를 낮춰 사람들의 인식을 개선하는데 도움을 줄 수 있습니다.
+
+### 일부 기능 분석 및 시각화
+
+애플리케이션의 기능 중 일부인 따릉이 정류장 정보를 시각화하고 연령대별, 성별 맞춤 평균 주행거리를 분석했습니다.
+
+### > 지하철 역 인근 따릉이 정류장 정보
 
 <pre>
 <code>
+#서울시에서 한 지역을 임의로 지정하여 서울시 공공자전거 대여소 위치와 지하철역 위치를 중첩하여 표시하고
+#역근처 자전거 대여소의 위치를 제시하는 앱기능을 시각화
+#지역은 임의로 '송파구' 특정
 
+#서울특별시 공공자전거 대여소 정보 파일 로드
+bicycle_rental_place = pd.read_excel('../data/서울특별시 공공자전거 대여소 정보(19.12.9).xlsx',encoding='utf-8')
+bicycle_rental_place
 </code>
 </pre>
+
+![](https://user-images.githubusercontent.com/38639197/105322313-0cdb6580-5c0c-11eb-8bbb-ec5ce727d131.png)
 
 <pre>
 <code>
-
+#서울시 공공자전거 대여소 위치 추출
+#'대여소_구', '위도', '경도' 열 추출
+bicycle_rental_place = bicycle_rental_place[['대여소_구','위도','경도']]
+bicycle_rental_place.columns = ['Rental_Facility(Gu)','Latitude','Longitude']
+bicycle_rental_place
+#'대여소_구'에서 '송파구' 지역 특정하여 추출
+bicycle_rental_place_gu = bicycle_rental_place.loc[bicycle_rental_place['Rental_Facility(Gu)'] == '송파구', :]
+bicycle_rental_place_gu
 </code>
 </pre>
+
+![](https://user-images.githubusercontent.com/38639197/105322386-29779d80-5c0c-11eb-8aa2-9d30434f1d74.png)
 
 <pre>
 <code>
+#서울시 공공자전거 대여소 위치 시각화
+gmaps_key = 'AIzaSyB-xZ-IKxYvd7GrvISS0M2GHZFkvukiSrI'
+gmaps = googlemaps.Client(key=gmaps_key)
 
+#'송파구'의 서울시 공공자전거 대여소 지도에 표시
+
+map = folium.Map(location=[37.506300,127.115492],
+                zoom_start = 14)
+
+for n in bicycle_rental_place_gu.index : 
+    folium.Marker([bicycle_rental_place_gu['Latitude'][n], bicycle_rental_place_gu['Longitude'][n]]).add_to(map)  
+map
 </code>
 </pre>
+
+![](https://user-images.githubusercontent.com/38639197/105322492-4f04a700-5c0c-11eb-85f2-9a9f1866e0bd.png)
+
 
 <pre>
 <code>
-
+# 서울시 지하철역 정보 파일 로드
+subway_station = pd.read_csv('../data/서울시 지하철역 정보 검색 (역명).csv', encoding='euc-kr')
+subway_station
 </code>
 </pre>
+
+![](https://user-images.githubusercontent.com/38639197/105322578-6b084880-5c0c-11eb-94e8-b0a3d13e7dff.png)
 
 <pre>
 <code>
+# 서울시 지하철역 위치 추출
+# '전철역명' 추출
+sbwy=subway_station[['전철역명']]
+sbwy.columns = ['Subway_Station_Name']
+sbwy.head()
 
+# 구글지도검색을 위해 각 데이터에 '역' 문자 추가하여 리스트로 변경
+sbwy_name = []
+for name in sbwy['Subway_Station_Name'] :
+    sbwy_name.append(str(name) + '역')
+
+sbwy_name
+
+# 구글지도에서 역이름으로 검색하여 주소와 위도,경도데이터 불러오기
+sbwy_address = []
+sbwy_lat = []
+sbwy_lng = []
+sbwy_name2 = []
+
+for name in sbwy_name :
+    try : 
+        tmp = gmaps.geocode(name, language='ko')
+        sbwy_address.append(tmp[0].get('formatted_address'))
+        tmp_loc = tmp[0].get('geometry')
+        sbwy_lat.append(tmp_loc['location']['lat'])
+        sbwy_lng.append(tmp_loc['location']['lng'])
+        sbwy_name2.append(name)
+    except :
+        a = []
+
+#
+subway = pd.DataFrame({'Subway_Station' : sbwy_name2,
+                       'Latitude' : sbwy_lat,
+                       'Longitude' : sbwy_lng,
+                       'Address' : sbwy_address})
+subway
 </code>
 </pre>
+
+![](https://user-images.githubusercontent.com/38639197/105322664-8410f980-5c0c-11eb-8a9e-9163d938a388.png)
+
+
+<pre>
+<code>
+# 서울시 공공자전거 대여소와 지하철역 지도에 중첩시각화
+# 따릉이 대여소 + 지하철 역 한 지도에 표현하기
+
+sbwy_map = folium.Map(location=[37.506300,127.115492],
+                zoom_start = 14)
+
+for n in bicycle_rental_place_gu.index : 
+    folium.Marker([bicycle_rental_place_gu['Latitude'][n], bicycle_rental_place_gu['Longitude'][n]]).add_to(sbwy_map)
+    
+for n in subway.index : 
+    folium.Marker([subway['Latitude'][n], subway['Longitude'][n]],
+                 popup = subway['Subway_Station'][n],
+                 icon = folium.Icon(color = 'red')).add_to(sbwy_map)
+sbwy_map.save('../data/sbwy_map.html') 
+sbwy_map
+</code>
+</pre>
+
+![](https://user-images.githubusercontent.com/38639197/105322742-9f7c0480-5c0c-11eb-88a3-cc7ec612f918.png)
+
+
+앱 사용자는 대중교통 이용 중 대체 교통수단으로 갈아탈 때 주변의 따릉이 & 씽씽이 대여소를 이러한 화면을 통해 확인할 수 있습니다. 이와 비롯해 사용자는 자신이 입력한 성별, 연령대별 정보에 따라 어느 정도 거리를 갈 수 있을지에 대한 정보를 제공 받습니다. 따릉이 성별 연령별 평균 이동 거리를 통해 이와 관련한 정보를 도출했습니다.
+
+### > 성별, 연령대별 맞춤 주행거리 안내
+
+
+<pre>
+<code>
+#따릉이 성별 연령별 평균이동거리
+bicycle = pd.read_csv('../data/공공자전거 이용정보(일별)_2020.06.csv', encoding= 'ANSI')
+# 총 데이터에서 필요한 열만 추출하기
+bicycle = bicycle[['성별','연령대코드','이동거리(M)']]
+bicycle.columns = ['Sex','Age','Movement_distance(M)']
+#성별 열에서 '\N'값 제외하고 추출하기
+idx = bicycle[bicycle['Sex']==r'\N'].index
+bicycle.drop(idx, inplace=True)
+# m,f,M,F 로 분리된 데이터 대문자로 정렬하기
+bicycle['Sex'] = bicycle['Sex'].str.upper()
+# M -> 남성 으로 데이터명 변경
+bicycle = bicycle.replace('M','Male')
+# F -> 여성 으로 데이터명 변경
+bicycle = bicycle.replace('F', 'Female')
+# men = bicycle['성별']=='M'
+# age10 = bicycle['연령대코드']=='AGE_001'
+# men_age10 = bicycle[men & age10]
+# men_age10.mean()
+# 연령대, 성별 기준으로 평균이동거리 groupby 정렬
+bicycle_group = bicycle.groupby(['Age','Sex'])[['Movement_distance(M)']].mean()
+# int형태 데이터프레임으로 추출
+bicycle_group.astype(int).unstack()
+</code>
+</pre>
+
+![](https://user-images.githubusercontent.com/38639197/105322845-c0445a00-5c0c-11eb-916c-f1ca5e716839.png)
+
+이상으로 기획안을 마칩니다. 긴 글 읽어주셔서 감사하며, 피드백은 언제든 환영입니다!
+
+
+***
+
+본 저작물의 저작권은 Apache License v2.0을 따릅니다
