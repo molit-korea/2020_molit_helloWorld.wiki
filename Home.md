@@ -588,6 +588,239 @@ seoul_pop_skt_20 = pd.concat([pop_2004_skt,pop_2005_skt,pop_2006_skt])
 
 <pre>
 <code>
+#서울시 1~3월 월별 유동인구수 비교 그래프 그리기 
+plt.figure(figsize=(10,5))
+plt.grid()
+plt.plot(seoul_pop_19_kt['2019_floating_population'], label = '2019', linestyle='dashdot',marker='o')
+plt.plot(seoul_pop_20_kt['2020_floating_population'], label = '2020', linestyle='dashdot',marker='o')
+plt.legend(loc=1)
+plt.xlabel('Month')
+plt.ylabel('floating_population')
+plt.title('2019/2020 Floating Population in Seoul from January to March(KT)')
+plt.grid()
+plt.show()
+</code>
+</pre>
+
+![](https://user-images.githubusercontent.com/38639197/105320832-04822b00-5c0a-11eb-8163-7a5fef4fc9f6.png)
+
+### > 2019/2020 4~6월 유동인구수 비교(SKT)
+
+<pre>
+<code>
+#서울시 4~6월 월별 유동인구수 비교 그래프 그리기 
+plt.figure(figsize=(10,5))
+plt.grid()
+plt.plot(seoul_pop_skt_19['2019_floating_population'], label = '2019', linestyle='dashdot',marker='o')
+plt.plot(seoul_pop_skt_20['2020_floating_population'], label = '2020', linestyle='dashdot',marker='o')
+plt.legend(loc=1)
+plt.xlabel('Month')
+plt.ylabel('floating_population')
+plt.title('2019/2020 Floating Population in Seoul from April to Jun(SKT)')
+plt.grid()
+plt.show()
+</code>
+</pre>
+
+![](https://user-images.githubusercontent.com/38639197/105320965-2c718e80-5c0a-11eb-912c-056f9e80c1a4.png)
+
+분석 결과, 2020년 서울특별시의 유동 인구수는 전년도보다 많이 감소하지 않았음을 알 수 있습니다. 오히려 1월, 2월, 6월은 2019년도보다 높은 유동 인구수를 기록했습니다.
+
+### 2019/2020년 1~6월 대중교통 이용인구수 비교
+
+
+<pre>
+<code>
+#앞의 두 그래프를 2019/2020 서울시 대중교통 이용인원수 그래프와 비교
+#앞에서 정리한 데이터로 전처리
+#행에 구별, 열에 월별로 정렬 예정
+#월별로 구분하기 위해 '연월' 열 추가
+gu_st_seoul_m['Operation_Date'] = gu_st_seoul_m['Operation_Date'].astype(str)
+gu_st_seoul_m['YYYYMM'] = [month[0:6] for month in gu_st_seoul_m['Operation_Date']]
+#필요없는 열 제외
+gu_st_seoul_m = gu_st_seoul_m[['SiGunGu_Code','Number_of_users','YYYYMM']]
+#월별, 구별 이용량 확인
+gu_st_seoul_pivot = gu_st_seoul_m.pivot_table(index='SiGunGu_Code', columns='YYYYMM', aggfunc=sum)
+gu_st_seoul_pivot.index = area_seoul['SiGunGu_Name'].unique()
+#대중교통이용량이 그냥 서울특별시로만 되어있는 행이 있어서 그 행은 서울특별시 전체의 합으로 바꿈
+gu_st_seoul_pivot.loc['서울특별시',:] = gu_st_seoul_pivot.sum()
+#서울특별시 총 이용량 테이블
+seoul_trans = gu_st_seoul_pivot.loc[gu_st_seoul_pivot.index=='서울특별시',:]
+#연도별로 분리하고 unstack한 걸 데이터프레임으로 저장
+seoul_trans.columns = ['201901','201902','201903','201904','201905','202001','202002','202003','202004','202005']
+seoul_trans_19 = seoul_trans[['201901','201902','201903','201904','201905']]
+seoul_trans_20 = seoul_trans[['202001','202002','202003','202004','202005']]
+seoul_trans_19 = pd.DataFrame(seoul_trans_19.unstack())
+seoul_trans_19.columns = ['2019_floating_population']
+seoul_trans_19.index = ['01','02','03','04','05']
+seoul_trans_19.index.name = 'Month'
+seoul_trans_20 = pd.DataFrame(seoul_trans_20.unstack())
+seoul_trans_20.columns = ['2020_floating_population']
+seoul_trans_20.index = ['01','02','03','04','05']
+seoul_trans_20.index.name = 'Month'
+gu_st_seoul_pivot.head()
+</code>
+</pre>
+
+![](https://user-images.githubusercontent.com/38639197/105321073-575be280-5c0a-11eb-94d5-9c7d2d515c93.png)
+
+
+
+<pre>
+<code>
+#대중교통 이용량 추이(한 달 단위) 그래프 그리기
+plt.figure(figsize=(15,8))
+plt.grid()
+plt.plot(seoul_trans_19['2019_floating_population'], label = '2019', linestyle='dashdot',marker='o')
+plt.plot(seoul_trans_20['2020_floating_population'], label = '2020', linestyle='dashdot',marker='o')
+plt.legend(loc=1)
+plt.xlabel('Month')
+plt.ylabel('Number_of_users')
+plt.title('2019/2020 Number of people using transportation in Seoul')
+plt.grid()
+plt.show()
+</code>
+</pre>
+
+
+![](https://user-images.githubusercontent.com/38639197/105321175-7b1f2880-5c0a-11eb-8275-7d51a015bc5b.png)
+
+위 그래프를 보면, 유동 인구수와는 다르게 대중교통 이용 인원수는 확연한 감소 폭을 보입니다. 대중교통 이용량과 코로나 확진자 수 사이에 직접적인 상관관계는 알 수 없지만, 코로나가 발생한 이후 대중교통 이용량이 감소한 것은 명백한 사실입니다. 그 원인이 무엇인지 분석해보았습니다.
+
+## 3. COVID19가 대중교통 이용량 감소의 원인 파악 및 문제점 도출
+
+### 코로나 집단감염 case 일자에 따른 대중교통 이용량 변화 분석
+
+### > 집단감염 case 내림차순 확인
+
+먼저 코로나 감염이 일어난 case를 내림차순으로 정렬하여 확진자 수가 가장 많이 나온 case를 확인하였습니다.
+
+<pre>
+<code>
+#코로나 확진자가 다수 발생한 케이스 확인
+#데이터 불러오기
+##코로나 확진자 데이터 중 Case
+case = pd.read_csv('../data/Case.csv',encoding = 'utf-8')
+#확진자 수로 내림차순 정렬해서 상위 10개 추출해서 그래프 그리기
+case.sort_values(by='confirmed',ascending = False).head(10)
+plt.figure(figsize=(20,10))
+plt.bar(case.sort_values(by='confirmed',ascending = False).head(10)['infection_case'],case.sort_values(by='confirmed',ascending = False).head(10)['confirmed'])
+plt.legend(loc=1)
+plt.xlabel('Case')
+plt.ylabel('Confirmed')
+plt.title('Number of confirmed people by case')
+plt.grid()
+plt.show()
+</code>
+</pre>
+
+<pre>
+<code>
+No handles with labels found to put in legend.
+</code>
+</pre>
+
+![](https://user-images.githubusercontent.com/38639197/105321333-a9046d00-5c0a-11eb-8c65-b16c375015fd.png)
+
+contact with patient와 etc, 그리고 overseas inflow를 제외하면 대구의 신천지 교회, 제2 미주병원, 서울의 이태원 클럽 케이스가 가장 확진자 수가 많았음을 알 수 있습니다. 이 중에서 가장 많은 확진자가 나온 신천지 교회 case를 분석해보았습니다. 신천지 교회 관련 확진자가 처음으로 나온 날짜를 확인하고 그 날짜 전후로 대중교통 이용량이 어떻게 변화하는지 파악했습니다.
+
+### > 신천지 교회 집단감염 전후 대중교통 이용량 변화 분석
+
+<pre>
+<code>
+#신천지 교회 관련 첫 확진자 날짜 파악
+#위에서 불러온 patientinfo 데이터 활용
+covid.loc[covid['infection_case']=='Shincheonji Church',:].sort_values(by='confirmed_date').head(1)['confirmed_date']
+</code>
+</pre>
+
+#신천지 교회 관련 첫 확진자 날짜 파악
+#위에서 불러온 patientinfo 데이터 활용
+covid.loc[covid['infection_case']=='Shincheonji Church',:].sort_values(by='confirmed_date').head(1)['confirmed_date']
+
+<pre>
+<code>
+#대구 신천지 관련 첫 확진자가 나온 2월 서울시 대중교통이용량 확인
+#위에서 쓴 교통카드 데이터 활용
+gu_st_seoul_d
+#필요없는열 삭제
+gu_st_seoul_d  = gu_st_seoul_d[['Operation_Date','Number_of_users']]
+#같은 선상에서 비교하기 위해 월일 열 추가
+gu_st_seoul_d['Operation_Date'] = gu_st_seoul_d['Operation_Date'].astype(str)
+gu_st_seoul_d['MMDD'] = [month[4:] for month in gu_st_seoul_d['Operation_Date']]
+# 월일를 인덱스로 
+gu_st_seoul_d = gu_st_seoul_d.set_index('MMDD')
+#2020년 분리
+gu_st_seoul_d['Year'] = [month[0:4] for month in gu_st_seoul_d['Operation_Date']]
+gu_st_seoul_d_20 = gu_st_seoul_d.loc[gu_st_seoul_d['Year'] == '2020',:]
+#일별합산으로 그룹짓기
+gu_st_seoul_20 = gu_st_seoul_d_20.pivot_table('Number_of_users','MMDD', aggfunc=sum)
+#월별로 보기 위해 월열 추가
+gu_st_seoul_20['Month'] = [month[:2] for month in gu_st_seoul_20.index]
+</code>
+</pre>
+
+<pre>
+<code>
+#2020년 2월 대중교통 이용량 그래프 그리기
+#그래프 그리기
+plt.figure(figsize=(20,10))
+plt.plot(gu_st_seoul_20.loc[gu_st_seoul_20['Month']=='02',:]['Number_of_users'], label = '2020년')
+plt.grid()
+plt.legend(loc=1)
+plt.xlabel('MMDD')
+plt.ylabel('Number_of_users')
+plt.title('2019/2020 Number of people using transportation in Seoul(February)')
+plt.grid()
+plt.show()
+# gu_st_seoul_20 = gu_st_seoul_20.index.astype(int)
+# plt.axvspan(218, 228, facecolor='gray')
+</code>
+</pre>
+
+![](https://user-images.githubusercontent.com/38639197/105321473-d7824800-5c0a-11eb-8d3f-baebe277a0f3.png)
+
+실제로 신천지 교회 관련 첫 번째 확진자가 나온 2월 18일 이후로 서울시 대중교통 이용량은 급격한 감소 폭을 보입니다. 같은 도시의 이슈가 아님에도 불구하고, 코로나에 대한 공포가 대중교통 이용량 감소로 이어진다는 사실을 추론할 수 있습니다. 다른 집단 감염 사례에서도 같은 모습이 보이는지 알아보기 위하여 이태원 클럽 관련 첫 번째 확진자가 나온 날짜 전후의 용산구 대중교통 이용량을 비교해보았습니다.
+
+### > 이태원 클럽 집단감염 전후 대중교통 이용량 변화 분석
+
+
+<pre>
+<code>
+# 이태원 클럽 관련 첫 확진자 날짜 파악
+# 위에서 불러온 patientinfo 데이터 활용
+covid.loc[covid['infection_case']=='Itaewon Clubs',:].sort_values(by='confirmed_date').head(1)['confirmed_date']
+</code>
+</pre>
+
+2894    2020-05-06
+Name: confirmed_date, dtype: object
+<pre>
+<code>
+
+</code>
+</pre>
+
+<pre>
+<code>
+
+</code>
+</pre>
+
+<pre>
+<code>
+
+</code>
+</pre>
+
+<pre>
+<code>
+
+</code>
+</pre>
+
+<pre>
+<code>
 
 </code>
 </pre>
